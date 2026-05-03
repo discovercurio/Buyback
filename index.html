@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buyback Price Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f11;
+    --bg2: #17171b;
+    --bg3: #1e1e24;
+    --bg4: #26262e;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f2;
+    --text2: #9898a8;
+    --text3: #5a5a6a;
+    --accent: #4f8ef7;
+    --accent2: #2563d4;
+    --green: #22c55e;
+    --green-dark: #166534;
+    --green-mid: #4ade80;
+    --yellow: #eab308;
+    --yellow-dark: #854d0e;
+    --red: #ef4444;
+    --red-dark: #7f1d1d;
+    --blue-dot: #4f8ef7;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  /* ── Upload Screen ── */
+  #upload-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .upload-header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  .upload-header h1 {
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin-bottom: .5rem;
+  }
+
+  .upload-header p {
+    color: var(--text2);
+    font-size: 14px;
+  }
+
+  .upload-zone {
+    width: 100%;
+    max-width: 640px;
+    border: 1.5px dashed var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: var(--bg2);
+    margin-bottom: 1rem;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(79,142,247,0.06);
+  }
+
+  .upload-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 1rem;
+    background: var(--bg3);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+
+  .upload-zone h2 { font-size: 16px; font-weight: 500; margin-bottom: .4rem; }
+  .upload-zone p { font-size: 12px; color: var(--text2); }
+
+  .upload-btn {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 8px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .upload-btn:hover { background: var(--accent2); }
+
+  #file-input { display: none; }
+
+  .divider-or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 640px;
+    margin: .75rem 0;
+    color: var(--text3);
+    font-size: 12px;
+  }
+  .divider-or::before, .divider-or::after {
+    content:''; flex:1; height:1px; background: var(--border);
+  }
+
+  .paste-area {
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .paste-area textarea {
+    width: 100%;
+    height: 120px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 12px;
+    resize: vertical;
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  .paste-area textarea:focus { border-color: var(--accent); }
+
+  .parse-btn {
+    margin-top: .75rem;
+    width: 100%;
+    padding: 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .parse-btn:hover { background: var(--bg4); }
+
+  .col-map-section {
+    width: 100%;
+    max-width: 640px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    margin-top: 1rem;
+    display: none;
+  }
+
+  .col-map-section h3 { font-size: 13px; font-weight: 500; margin-bottom: 1rem; color: var(--text2); text-transform: uppercase; letter-spacing: .05em; }
+
+  .col-map-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .col-map-row { display: flex; flex-direction: column; gap: 4px; }
+  .col-map-row label { font-size: 11px; color: var(--text2); }
+  .col-map-row select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 6px 8px;
+    font-size: 12px;
+    outline: none;
+  }
+
+  .go-btn {
+    width: 100%;
+    padding: 11px;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .go-btn:hover { background: var(--accent2); }
+
+  .error-msg {
+    color: var(--red);
+    font-size: 12px;
+    margin-top: .5rem;
+    display: none;
+  }
+
+  /* ── Dashboard ── */
+  #dashboard { display: none; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(15,15,17,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 54px;
+  }
+
+  .topbar-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  .topbar-title span { color: var(--accent); }
+
+  .topbar-search {
+    flex: 1;
+    max-width: 320px;
+    position: relative;
+  }
+
+  .topbar-search input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 7px 14px 7px 34px;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  .topbar-search input:focus { border-color: var(--accent); }
+
+  .topbar-search svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: .4;
+  }
+
+  .back-btn {
+    margin-left: auto;
+    padding: 6px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s;
+    white-space: nowrap;
+  }
+  .back-btn:hover { background: var(--bg4); color: var(--text); }
+
+  .sort-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .sort-wrap label { font-size: 11px; color: var(--text3); }
+  .sort-wrap select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 12px;
+    padding: 5px 10px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  .sort-wrap select:focus { border-color: var(--accent); }
+
+  .filter-bar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: .75rem 1.5rem;
+  }
+
+  .filter-group {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: .5rem;
+  }
+
+  .filter-group:last-child { margin-bottom: 0; }
+
+  .filter-lbl {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--text3);
+    min-width: 72px;
+  }
+
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .pill {
+    padding: 3px 11px;
+    border-radius: 20px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s;
+    line-height: 1.6;
+  }
+
+  .pill:hover { filter: brightness(1.1); }
+  .pill.off { opacity: .3; }
+
+  .pill-all { background: var(--bg4); color: var(--text2); border-color: var(--border2); }
+  .pill-all.on { background: var(--text); color: var(--bg); }
+
+  /* Carrier pills */
+  .pill-Unlocked    { background: #2a2a35; color: #aaa; border-color: #44444e; }
+  .pill-Verizon     { background: #3d0608; color: #ff6b6e; border-color: #7a1014; }
+  .pill-ATT         { background: #012f48; color: #5bc8f5; border-color: #0a6896; }
+  .pill-TMobile     { background: #3a0024; color: #f472b6; border-color: #810055; }
+  .pill-Other       { background: #222228; color: #888; border-color: #3a3a44; }
+  .pill-carrier-on  { filter: brightness(1.5); border-width: 1.5px; }
+
+  /* Condition pills */
+  .pill-MINT  { background: #052e16; color: #4ade80; border-color: #166534; }
+  .pill-GOOD  { background: #083a1e; color: #86efac; border-color: #15803d; }
+  .pill-POOR  { background: #3a2000; color: #fde047; border-color: #854d0e; }
+  .pill-FAULTY{ background: #3d0a0a; color: #fca5a5; border-color: #7f1d1d; }
+  .pill-cond-on { filter: brightness(1.5); border-width: 1.5px; }
+
+  .pill-cap-on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .main-content {
+    padding: 1rem 1.5rem 2rem;
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: .75rem 1rem;
+  }
+
+  .stat-card .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); margin-bottom: .3rem; }
+  .stat-card .val { font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
+  .stat-card .sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .results-lbl {
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: .75rem;
+    letter-spacing: .03em;
+  }
+
+  /* ── Barbell rows ── */
+  .bb-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .bb-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    transition: border-color .15s;
+  }
+
+  .bb-card:hover { border-color: var(--border2); }
+
+  .bb-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+
+  .badge-device { background: #1a1a3a; color: #8ab4f8; border: 1px solid #2a2a5a; }
+  .badge-Unlocked { background: #222; color: #999; border: 1px solid #333; }
+  .badge-Verizon  { background: #2a0304; color: #ff8a8c; border: 1px solid #5a0608; }
+  .badge-ATT      { background: #001d2e; color: #5bc8f5; border: 1px solid #034f7a; }
+  .badge-TMobile  { background: #250017; color: #f472b6; border: 1px solid #5c003b; }
+  .badge-Other    { background: #1a1a1a; color: #777; border: 1px solid #2a2a2a; }
+  .badge-cap { background: #0f1e3a; color: #60a5fa; border: 1px solid #1e3a6a; }
+  .badge-MINT   { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+  .badge-GOOD   { background: #083a1e; color: #86efac; border: 1px solid #15803d; }
+  .badge-POOR   { background: #3a2000; color: #fde047; border: 1px solid #854d0e; }
+  .badge-FAULTY { background: #3d0a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+
+  .barbell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 5px;
+  }
+
+  .price-lo, .price-hi {
+    font-size: 12px;
+    font-weight: 500;
+    min-width: 48px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text2);
+  }
+  .price-lo { text-align: right; }
+
+  .track-wrap {
+    flex: 1;
+    position: relative;
+    height: 22px;
+    display: flex;
+    align-items: center;
+  }
+
+  .track-bg {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--bg4);
+    border-radius: 1px;
+  }
+
+  .track-range {
+    position: absolute;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #ef4444, #4f8ef7, #22c55e);
+    opacity: .7;
+  }
+
+  .bb-dot {
+    position: absolute;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    cursor: pointer;
+    transition: transform .1s;
+  }
+
+  .bb-dot:hover { transform: translateX(-50%) scale(1.4); }
+
+  .dot-lo  { width: 9px; height: 9px; background: var(--red); top: 50%; margin-top: -4.5px; }
+  .dot-avg { width: 12px; height: 12px; background: var(--blue-dot); top: 50%; margin-top: -6px; border: 2px solid var(--bg2); box-shadow: 0 0 0 1.5px var(--blue-dot); }
+  .dot-hi  { width: 9px; height: 9px; background: var(--green); top: 50%; margin-top: -4.5px; }
+
+  .bb-tooltip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    white-space: nowrap;
+    z-index: 10;
+    color: var(--text);
+    pointer-events: none;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .bb-dot:hover .bb-tooltip { display: block; }
+
+  .bb-foot {
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .bb-foot strong { color: var(--text2); }
+  .bb-foot .top-v { color: var(--accent); font-weight: 500; }
+
+  .legend-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 1rem;
+    font-size: 11px;
+    color: var(--text2);
+  }
+
+  .leg { display: flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+  .no-results {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text3);
+    font-size: 14px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .col-map-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ UPLOAD SCREEN -->
+<div id="upload-screen">
+  <div class="upload-header">
+    <h1>Buyback Price Explorer</h1>
+    <p>Upload a CSV / TSV, paste tab-separated data, or drop a file to get started</p>
+  </div>
+
+  <div class="upload-zone" id="drop-zone">
+    <div class="upload-icon">📂</div>
+    <h2>Drop your file here</h2>
+    <p>Supports CSV, TSV, and Excel (.xlsx) files</p>
+    <button class="upload-btn" onclick="document.getElementById('file-input').click()">Choose file</button>
+    <input type="file" id="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls">
+  </div>
+
+  <div class="divider-or">or paste data below</div>
+
+  <div class="paste-area">
+    <textarea id="paste-box" placeholder="Paste tab-separated or comma-separated data here (include header row)..."></textarea>
+    <button class="parse-btn" onclick="parsePaste()">Parse pasted data →</button>
+  </div>
+
+  <div class="col-map-section" id="col-map-section">
+    <h3>Map your columns</h3>
+    <div class="col-map-grid" id="col-map-grid"></div>
+    <p id="error-msg" class="error-msg"></p>
+    <button class="go-btn" onclick="buildDashboard()">Build dashboard →</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ DASHBOARD -->
+<div id="dashboard">
+  <div class="topbar">
+    <div class="topbar-title">Buyback <span>Explorer</span></div>
+    <div id="results-count" style="font-size:12px;color:var(--text3);white-space:nowrap;margin-left:auto;"></div>
+    <button class="back-btn" onclick="resetToUpload()">↩ Load new file</button>
+  </div>
+
+  <div class="filter-bar" id="filter-bar"></div>
+
+  <div class="main-content">
+    <div class="stats-row" id="stats-row"></div>
+    <div class="legend-row">
+      <span class="leg"><span class="leg-dot" style="background:var(--red)"></span> Lowest offer</span>
+      <span class="leg"><span class="leg-dot" style="background:var(--blue-dot);border:2px solid var(--bg2);box-shadow:0 0 0 1.5px var(--blue-dot)"></span> Average</span>
+      <span class="leg"><span class="leg-dot" style="background:var(--green)"></span> Highest offer</span>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:.75rem;">
+      <div class="results-lbl" id="results-lbl" style="margin-bottom:0;white-space:nowrap;"></div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="topbar-search" style="max-width:220px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input type="text" id="search-input" placeholder="Search…" oninput="applyFilters()">
+        </div>
+        <div class="sort-wrap">
+          <label for="sort-select">Sort by</label>
+          <select id="sort-select" onchange="applyFilters()">
+            <option value="avg-desc">Avg: High → Low</option>
+            <option value="avg-asc">Avg: Low → High</option>
+            <option value="high-desc">Highest: High → Low</option>
+            <option value="high-asc">Highest: Low → High</option>
+            <option value="low-desc">Lowest: High → Low</option>
+            <option value="low-asc">Lowest: Low → High</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="bb-list" id="bb-list"></div>
+  </div>
+</div>
+
+<script>
+// ── Globals
+let parsedHeaders = [];
+let parsedRows = [];
+let allData = [];
+
+// Filter state
+let fDevice = new Set();
+let fCarrier = new Set();
+let fCap = new Set();
+let fCond = new Set();
+
+const ALL_DEVICES  = [];
+const ALL_CARRIERS = [];
+const ALL_CAPS     = [];
+const ALL_CONDS    = [];
+
+// ── Column mapping fields
+const FIELD_DEFS = [
+  { key: 'device',    label: 'Device name',         required: true  },
+  { key: 'carrier',   label: 'Carrier',              required: true  },
+  { key: 'capacity',  label: 'Capacity / Storage',   required: false },
+  { key: 'condition', label: 'Condition',             required: true  },
+  { key: 'v1name',    label: 'Vendor 1 Name',         required: true  },
+  { key: 'v1price',   label: 'Vendor 1 Price',        required: true  },
+];
+
+// ── Upload / Drop Zone
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function handleFile(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      if (!json.length) return;
+      parsedHeaders = Object.keys(json[0]);
+      parsedRows = json;
+      showColMapper();
+    };
+    reader.readAsArrayBuffer(file);
+  } else {
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      delimiter: '',
+      complete: result => {
+        parsedHeaders = result.meta.fields || [];
+        parsedRows = result.data;
+        showColMapper();
+      }
+    });
+  }
+}
+
+function parsePaste() {
+  const raw = document.getElementById('paste-box').value.trim();
+  if (!raw) return;
+  Papa.parse(raw, {
+    header: true,
+    skipEmptyLines: true,
+    delimiter: '',
+    complete: result => {
+      parsedHeaders = result.meta.fields || [];
+      parsedRows = result.data;
+      showColMapper();
+    }
+  });
+}
+
+function showColMapper() {
+  const sec = document.getElementById('col-map-section');
+  const grid = document.getElementById('col-map-grid');
+  sec.style.display = 'block';
+  grid.innerHTML = '';
+
+  // Auto-detect for the known format
+  const autoMap = autoDetect(parsedHeaders);
+
+  FIELD_DEFS.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'col-map-row';
+    div.innerHTML = `<label>${f.label}${f.required ? ' *' : ''}</label>
+      <select id="map-${f.key}">
+        <option value="">— select column —</option>
+        ${parsedHeaders.map(h => `<option value="${h}" ${autoMap[f.key] === h ? 'selected' : ''}>${h}</option>`).join('')}
+      </select>`;
+    grid.appendChild(div);
+  });
+
+  // Add dynamic vendor mapping hint
+  const hint = document.createElement('div');
+  hint.style.cssText = 'grid-column:1/-1;font-size:11px;color:var(--text3);padding:.5rem 0 0;';
+  hint.textContent = '* Vendor columns auto-detected: expects pairs of "Vendor N Name" + "Vendor N Price" columns (up to 20).';
+  grid.appendChild(hint);
+}
+
+function autoDetect(headers) {
+  const map = {};
+  const lc = h => h.toLowerCase();
+  headers.forEach(h => {
+    const l = lc(h);
+    if (!map.device    && (l.includes('device') || l.includes('model'))) map.device = h;
+    if (!map.carrier   && l.includes('carrier')) map.carrier = h;
+    if (!map.capacity  && (l.includes('capacity') || l.includes('storage') || l.includes('gb') || l.includes('tb'))) map.capacity = h;
+    if (!map.condition && (l.includes('condition') || l.includes('grade'))) map.condition = h;
+    if (!map.v1name    && (l === 'vendor 1 name' || l === 'vendor1 name' || l === 'vendor1name')) map.v1name = h;
+    if (!map.v1price   && (l === 'vendor 1 price' || l === 'vendor1 price' || l === 'vendor1price')) map.v1price = h;
+  });
+  return map;
+}
+
+// ── Build dashboard from parsed data + col mapping
+function buildDashboard() {
+  const getCol = key => document.getElementById('map-' + key).value;
+  const err = document.getElementById('error-msg');
+  err.style.display = 'none';
+
+  const devCol  = getCol('device');
+  const carCol  = getCol('carrier');
+  const capCol  = getCol('capacity');
+  const condCol = getCol('condition');
+  const v1n     = getCol('v1name');
+  const v1p     = getCol('v1price');
+
+  if (!devCol || !carCol || !condCol || !v1n || !v1p) {
+    err.textContent = 'Please map all required (*) columns.';
+    err.style.display = 'block';
+    return;
+  }
+
+  // Discover all vendor pairs
+  const vendorPairs = [];
+  for (let i = 1; i <= 20; i++) {
+    const namePat = [`Vendor ${i} Name`, `Vendor${i} Name`, `Vendor${i}Name`, `vendor ${i} name`];
+    const pricePat = [`Vendor ${i} Price`, `Vendor${i} Price`, `Vendor${i}Price`, `vendor ${i} price`];
+    const nc = parsedHeaders.find(h => namePat.some(p => h.toLowerCase() === p.toLowerCase()));
+    const pc = parsedHeaders.find(h => pricePat.some(p => h.toLowerCase() === p.toLowerCase()));
+    if (nc && pc) vendorPairs.push([nc, pc]);
+  }
+
+  // If v1name/v1price were manually set, make sure pair[0] = those
+  if (vendorPairs.length === 0 || vendorPairs[0][0] !== v1n) {
+    vendorPairs.unshift([v1n, v1p]);
+  }
+
+  allData = [];
+  parsedRows.forEach(row => {
+    const device    = (row[devCol]  || '').trim();
+    const carrier   = (row[carCol]  || '').trim();
+    const cap       = capCol ? (row[capCol] || '').trim() : '';
+    const cond      = (row[condCol] || '').trim().toUpperCase();
+    if (!device || !carrier || !cond) return;
+
+    const vendors = [];
+    vendorPairs.forEach(([nc, pc]) => {
+      const name  = (row[nc]  || '').trim();
+      const price = parseFloat((row[pc] || '').toString().replace(/[^0-9.]/g, ''));
+      if (name && !isNaN(price) && price > 0) vendors.push({ name, price });
+    });
+
+    if (vendors.length === 0) return;
+
+    // Deduplicate vendors (same name+price combos)
+    const seen = new Set();
+    const uniqueVendors = vendors.filter(v => {
+      const k = v.name + '|' + v.price;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
+    uniqueVendors.sort((a, b) => b.price - a.price);
+    const prices  = uniqueVendors.map(v => v.price);
+    const high    = Math.max(...prices);
+    const low     = Math.min(...prices);
+    const avg     = prices.reduce((a, b) => a + b, 0) / prices.length;
+
+    allData.push({ device, carrier, cap, cond, high, low, avg, vendors: uniqueVendors });
+  });
+
+  if (allData.length === 0) {
+    document.getElementById('error-msg').textContent = 'No valid rows found. Check your column mappings.';
+    document.getElementById('error-msg').style.display = 'block';
+    return;
+  }
+
+  initFilters();
+  renderFilterBar();
+  applyFilters();
+
+  document.getElementById('upload-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+}
+
+// ── Filters
+function initFilters() {
+  ALL_DEVICES.length  = 0;
+  ALL_CARRIERS.length = 0;
+  ALL_CAPS.length     = 0;
+  ALL_CONDS.length    = 0;
+
+  const uniq = (arr, key) => [...new Set(arr.map(d => d[key]).filter(Boolean))];
+  const condOrder = ['MINT','GOOD','POOR','FAULTY'];
+
+  uniq(allData, 'device').forEach(x => ALL_DEVICES.push(x));
+  uniq(allData, 'carrier').forEach(x => ALL_CARRIERS.push(x));
+  uniq(allData, 'cap').sort((a, b) => {
+    const n = x => parseInt(x) || 0;
+    return n(a) - n(b);
+  }).forEach(x => ALL_CAPS.push(x));
+  condOrder.filter(c => allData.some(d => d.cond === c)).forEach(x => ALL_CONDS.push(x));
+
+  fDevice  = new Set(ALL_DEVICES);
+  fCarrier = new Set(ALL_CARRIERS);
+  fCap     = new Set(ALL_CAPS);
+  fCond    = new Set(ALL_CONDS);
+}
+
+function carrierPillClass(c) {
+  const k = c.replace(/[^a-z]/gi, '').toLowerCase();
+  if (k === 'unlocked') return 'pill-Unlocked';
+  if (k === 'verizon')  return 'pill-Verizon';
+  if (k === 'att')      return 'pill-ATT';
+  if (k === 'tmobile')  return 'pill-TMobile';
+  return 'pill-Other';
+}
+
+function badgeCarrierClass(c) {
+  const k = c.replace(/[^a-z]/gi, '').toLowerCase();
+  if (k === 'unlocked') return 'badge-Unlocked';
+  if (k === 'verizon')  return 'badge-Verizon';
+  if (k === 'att')      return 'badge-ATT';
+  if (k === 'tmobile')  return 'badge-TMobile';
+  return 'badge-Other';
+}
+
+function renderFilterBar() {
+  const bar = document.getElementById('filter-bar');
+  bar.innerHTML = '';
+
+  // Device
+  if (ALL_DEVICES.length > 1) {
+    bar.appendChild(makePillGroup('Device', ALL_DEVICES, fDevice, d => 'pill-all', 'fDevice', () => applyFilters()));
+  }
+
+  // Carrier
+  bar.appendChild(makePillGroup('Carrier', ALL_CARRIERS, fCarrier, c => carrierPillClass(c), 'fCarrier', () => applyFilters(), 'pill-carrier-on'));
+
+  // Capacity
+  if (ALL_CAPS.length > 0) {
+    bar.appendChild(makePillGroup('Capacity', ALL_CAPS, fCap, () => '', 'fCap', () => applyFilters(), 'pill-cap-on'));
+  }
+
+  // Condition
+  bar.appendChild(makePillGroup('Condition', ALL_CONDS, fCond, c => 'pill-' + c, 'fCond', () => applyFilters(), 'pill-cond-on'));
+}
+
+function makePillGroup(label, items, selSet, getClass, setName, onChange, activeClass) {
+  const grp = document.createElement('div');
+  grp.className = 'filter-group';
+  grp.innerHTML = `<span class="filter-lbl">${label}</span>`;
+
+  const pills = document.createElement('div');
+  pills.className = 'pills';
+
+  // All button
+  const allBtn = document.createElement('button');
+  allBtn.className = 'pill pill-all ' + (selSet.size === items.length ? 'on' : '');
+  allBtn.textContent = 'All';
+  allBtn.onclick = () => {
+    if (selSet.size === items.length) selSet.clear();
+    else items.forEach(x => selSet.add(x));
+    onChange();
+    renderFilterBar();
+  };
+  pills.appendChild(allBtn);
+
+  items.forEach(item => {
+    const btn = document.createElement('button');
+    const cls = getClass(item);
+    const isOn = selSet.has(item);
+    btn.className = 'pill ' + (cls || 'pill-all') + ' ' + (isOn ? (activeClass || 'on') : 'off');
+    btn.textContent = item;
+    btn.onclick = () => {
+      if (selSet.has(item)) selSet.delete(item);
+      else selSet.add(item);
+      onChange();
+      renderFilterBar();
+    };
+    pills.appendChild(btn);
+  });
+
+  grp.appendChild(pills);
+  return grp;
+}
+
+// ── Apply filters + render
+function applyFilters() {
+  const q = (document.getElementById('search-input').value || '').toLowerCase();
+
+  const filtered = allData.filter(d => {
+    if (ALL_DEVICES.length > 1 && !fDevice.has(d.device))  return false;
+    if (!fCarrier.has(d.carrier)) return false;
+    if (ALL_CAPS.length > 0 && !fCap.has(d.cap))      return false;
+    if (!fCond.has(d.cond))   return false;
+    if (q) {
+      const haystack = [d.device, d.carrier, d.cap, d.cond, ...d.vendors.map(v => v.name)].join(' ').toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const sortVal = (document.getElementById('sort-select') || {}).value || 'avg-desc';
+  const [sortKey, sortDir] = sortVal.split('-');
+  const keyMap = { avg: 'avg', high: 'high', low: 'low' };
+  const sk = keyMap[sortKey] || 'avg';
+  filtered.sort((a, b) => sortDir === 'asc' ? a[sk] - b[sk] : b[sk] - a[sk]);
+
+  renderStats(filtered);
+  renderBarbells(filtered);
+  document.getElementById('results-count').textContent = filtered.length + ' rows';
+  document.getElementById('results-lbl').textContent = filtered.length + ' result' + (filtered.length !== 1 ? 's' : '') + ' shown';
+}
+
+function renderStats(rows) {
+  if (!rows.length) {
+    document.getElementById('stats-row').innerHTML = '';
+    return;
+  }
+  const allHigh = rows.map(d => d.high);
+  const allLow  = rows.map(d => d.low);
+  const allAvg  = rows.map(d => d.avg);
+  const fmt = v => '$' + Math.round(v).toLocaleString();
+
+  const stats = [
+    { lbl: 'Highest offer', val: fmt(Math.max(...allHigh)), sub: rows.find(d => d.high === Math.max(...allHigh))?.vendors[0]?.name || '' },
+    { lbl: 'Avg top offer', val: fmt(allHigh.reduce((a,b)=>a+b,0)/allHigh.length), sub: 'across all rows' },
+    { lbl: 'Avg low offer', val: fmt(allLow.reduce((a,b)=>a+b,0)/allLow.length), sub: 'across all rows' },
+    { lbl: 'Total rows',    val: rows.length.toLocaleString(), sub: 'matching filters' },
+  ];
+
+  document.getElementById('stats-row').innerHTML = stats.map(s =>
+    `<div class="stat-card"><div class="lbl">${s.lbl}</div><div class="val">${s.val}</div><div class="sub">${s.sub}</div></div>`
+  ).join('');
+}
+
+function renderBarbells(rows) {
+  const list = document.getElementById('bb-list');
+  list.innerHTML = '';
+  if (!rows.length) {
+    list.innerHTML = '<div class="no-results">No results match your filters.</div>';
+    return;
+  }
+
+  const globalMin = Math.min(...rows.map(d => d.low));
+  const globalMax = Math.max(...rows.map(d => d.high));
+  const range = globalMax - globalMin || 1;
+
+  const pct = v => ((v - globalMin) / range * 100).toFixed(2);
+
+  rows.forEach(d => {
+    const card = document.createElement('div');
+    card.className = 'bb-card';
+
+    const topV = d.vendors[0];
+    const capBadge = d.cap ? `<span class="badge badge-cap">${d.cap}</span>` : '';
+
+    card.innerHTML = `
+      <div class="bb-meta">
+        <span class="badge badge-device">${d.device}</span>
+        <span class="badge ${badgeCarrierClass(d.carrier)}">${d.carrier}</span>
+        ${capBadge}
+        <span class="badge badge-${d.cond}">${d.cond}</span>
+      </div>
+      <div class="barbell">
+        <span class="price-lo">$${Math.round(d.low)}</span>
+        <div class="track-wrap">
+          <div class="track-bg"></div>
+          <div class="track-range" style="left:${pct(d.low)}%;width:${(pct(d.high)-pct(d.low)).toFixed(2)}%"></div>
+          <div class="bb-dot dot-lo"  style="left:${pct(d.low)}%"><div class="bb-tooltip">Low · $${Math.round(d.low)}</div></div>
+          <div class="bb-dot dot-avg" style="left:${pct(d.avg)}%"><div class="bb-tooltip">Avg · $${d.avg.toFixed(0)}</div></div>
+          <div class="bb-dot dot-hi"  style="left:${pct(d.high)}%"><div class="bb-tooltip">High · $${Math.round(d.high)}</div></div>
+        </div>
+        <span class="price-hi">$${Math.round(d.high)}</span>
+      </div>
+      <div class="bb-foot">
+        Best: <span class="top-v">${topV.name}</span> <strong>$${topV.price.toFixed(0)}</strong>
+        &middot; avg <strong>$${d.avg.toFixed(0)}</strong>
+        &middot; <strong>${d.vendors.length}</strong> vendor${d.vendors.length !== 1 ? 's' : ''}
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function resetToUpload() {
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('upload-screen').style.display = 'flex';
+  document.getElementById('col-map-section').style.display = 'none';
+  document.getElementById('paste-box').value = '';
+  document.getElementById('search-input').value = '';
+  fileInput.value = '';
+  allData = [];
+}
+</script>
+</body>
+</html>
